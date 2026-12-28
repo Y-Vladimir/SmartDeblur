@@ -12,6 +12,7 @@ enum ProcessMode {
 class Blur
 {
 public:
+    virtual ~Blur() {}
     ProcessMode mode;
     double radius;
     double smooth;

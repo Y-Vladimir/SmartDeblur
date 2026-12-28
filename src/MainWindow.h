@@ -66,8 +66,9 @@ private:
     QLabel *imageLabel;
     double scaleFactor;
 
-    QImage *inputImage;
-    QImage *outputImage;
+    QImage inputImage;
+    QImage outputImage;
+    int imageId;
 
     QProgressBar* progressBar;
     QLabel* lblDeconvolutionTime;
@@ -78,6 +79,7 @@ private:
 
     Blur* generateBlurInfo(bool previewMode);
     void updatePreviewDeconvolution();
+    void requestDeconvolution(bool previewMode);
     void scaleImage(double factor);
     void initControls();
     void createActions();
@@ -106,7 +108,7 @@ private slots:
     void showOriginalReleased();
     void updateFullDeconvolution();
     void updateZoomControls();
-    void updatePreviewImage(int deconvolutionTime);
+    void updatePreviewImage(QImage result, int deconvolutionTime, int resultImageId);
     void updateProgress(int value, QString text);
     void imageSizeLimitChanged(int value);
     void tvIterationsCountChanged(int value);

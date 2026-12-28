@@ -53,8 +53,6 @@ void DeconvolutionTool::removeFFTObjects() {
     fftw_destroy_plan(realBackwardPlan);
     fftw_destroy_plan(forwardLaplacianPlan);
     fftw_destroy_plan(backwardLaplacianPlan);
-
-    isProcessingCancelled = false;
 }
 
 void DeconvolutionTool::initFFT(const QImage *inputImage) {
@@ -92,7 +90,6 @@ void DeconvolutionTool::initFFT(const QImage *inputImage) {
     setProgressSubValue(50);
     realBackwardPlan = fftw_plan_dft_c2r_2d(height, width, inputImageFFT, outputImageMatrix, FFTW_MEASURE);
     setProgressSubValue(70);
-    QApplication::processEvents();
     forwardLaplacianPlan = fftw_plan_dft_r2c_2d(height, width, laplacianMatrix, laplacianMatrixFFT, FFTW_MEASURE);
     setProgressSubValue(90);
     backwardLaplacianPlan = fftw_plan_dft_c2r_2d(height, width, laplacianMatrixFFT, outLaplacianMatrix, FFTW_MEASURE);
@@ -102,7 +99,6 @@ void DeconvolutionTool::initFFT(const QImage *inputImage) {
 }
 
 bool DeconvolutionTool::doDeconvolution(QImage *inputImage, QImage *outputImage, Blur* blur) {
-    isProcessingCancelled = false;
     // Create kernel
     buildKernel(kernelMatrix, width, height, blur);
     fftw_execute(realForwardKernelPlan);
@@ -134,7 +130,7 @@ bool DeconvolutionTool::doDeconvolution(QImage *inputImage, QImage *outputImage,
     }
 
     delete(processingContext);
-    return !isProcessingCancelled;
+    return !isCancelled();
 }
 
 int DeconvolutionTool::getThreadsCount() {
@@ -142,7 +138,7 @@ int DeconvolutionTool::getThreadsCount() {
 }
 
 void DeconvolutionTool::doDeconvolutionForChannel(ProcessingContext* processingContext, const CurrentChannel channel) {
-    if (isProcessingCancelled && processingContext->blur->mode != PREVIEW_GRAY) {
+    if (isCancelled() && processingContext->blur->mode != PREVIEW_GRAY) {
         return;
     }
 
@@ -183,7 +179,7 @@ void DeconvolutionTool::doDeconvolutionForChannel(ProcessingContext* processingC
     }
 
     // Don't cancel in case of preview
-    if (!isProcessingCancelled || processingContext->blur->mode == (PREVIEW_GRAY)) {
+    if (!isCancelled() || processingContext->blur->mode == (PREVIEW_GRAY)) {
         ImageUtils::fillImageFromMatrix(processingContext, channel);
     }
 }
@@ -199,8 +195,16 @@ void DeconvolutionTool::multiplayRealFFTs(fftw_complex *outFFT, const fftw_compl
     }
 }
 
+bool DeconvolutionTool::isCancelled() {
+    return isProcessingCancelled.fetchAndAddOrdered(0) != 0;
+}
+
 void DeconvolutionTool::cancelProcessing() {
-    isProcessingCancelled = true;
+    isProcessingCancelled.fetchAndStoreOrdered(1);
+}
+
+void DeconvolutionTool::resetCancellation() {
+    isProcessingCancelled.fetchAndStoreOrdered(0);
 }
 
 void DeconvolutionTool::setTVIterationsCount(int value) {
@@ -253,7 +257,7 @@ void DeconvolutionTool::deconvolutionByTikhonov(ProcessingContext* processingCon
 }
 
 void DeconvolutionTool::deconvolutionByTotalVariationPrior(ProcessingContext* processingContext) {
-    if (isProcessingCancelled) {
+    if (isCancelled()) {
         return;
     }
 
@@ -304,7 +308,7 @@ void DeconvolutionTool::deconvolutionByTotalVariationPrior(ProcessingContext* pr
     // Apply iterative gradient descent method
     int niter = tvIterationsCount;
     while (niter > 0) {
-        if (isProcessingCancelled) {
+        if (isCancelled()) {
             fftw_free(GradientMatrix);
             fftw_free(fTV);
             return;
@@ -493,7 +497,7 @@ void DeconvolutionTool::visualizeFFT(fftw_complex* fft, const int WIDTH, const i
 }
 
 void DeconvolutionTool::setProgressInterval(int begin, int end, QString text) {
-    if (!isProcessingCancelled) {
+    if (!isCancelled()) {
         beginCurrentProgress = begin;
         endCurrentProgress = end;
         currentProgressText = text;
@@ -505,7 +509,6 @@ void DeconvolutionTool::setProgressInterval(int begin, int end, QString text) {
 
 void DeconvolutionTool::setProgressSubValue(int percentValue) {
     emit progressEvent(beginCurrentProgress + percentValue*(endCurrentProgress - beginCurrentProgress)/100, currentProgressText);
-    QApplication::processEvents();
 }
 
 

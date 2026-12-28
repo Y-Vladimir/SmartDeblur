@@ -5,8 +5,8 @@
 #include <QDebug>
 #include <QWaitCondition>
 #include <QMutex>
+#include <QSharedPointer>
 #include "DeconvolutionTool.h"
-#include "MainWindow.h"
 
 class WorkerThread : public QThread
 {
@@ -14,25 +14,39 @@ class WorkerThread : public QThread
 
 public:
     explicit WorkerThread(QObject *parent = 0);
-    int initFFT(const QImage *inputImage);
-    void deconvolutionRequest(QImage *inputImage, QImage *outputImage, Blur *blur);
+    ~WorkerThread();
+    // Cancels current work, waits until the worker is idle, then (re)creates the FFT buffers
+    int initFFT(const QImage &inputImage);
+    // Takes ownership of blur
+    void deconvolutionRequest(const QImage &inputImage, Blur *blur, int imageId);
     DeconvolutionTool* getDeconvolutionTool();
-
 
 protected:
     void run();
 
 private:
-    QMutex *mutex;
-    QWaitCondition *requestCondition;
-    volatile bool isRequestUpdated;
-    QImage *inputImage;
-    QImage *outputImage;
-    Blur* blur;
+    struct Request {
+        QImage inputImage;
+        QSharedPointer<Blur> blur;
+        int imageId;
+    };
+    void process(const Request &request);
+    void cancelAndWait();
+
+    // Everything below is guarded by the mutex
+    QMutex mutex;
+    QWaitCondition requestCondition;
+    QWaitCondition idleCondition;
+    Request pendingRequest;
+    bool hasRequest;
+    bool isBusy;
+    bool isStopping;
+
     DeconvolutionTool *deconvolutionTool;
-    
+
 signals:
-    void deconvolutionFinished(int);
+    // Result is passed by value: QImage is implicitly shared, so GUI never sees a half-written image
+    void deconvolutionFinished(QImage result, int elapsedMs, int imageId);
 };
 
 #endif // WORKERTHREAD_H

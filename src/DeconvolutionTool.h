@@ -9,6 +9,7 @@
 #include <QThread>
 #include <QPixmap>
 #include <QObject>
+#include <QAtomicInt>
 #include <QApplication>
 #include <time.h>
 
@@ -40,6 +41,7 @@ public:
     static void buildKernel(double* outKernelFFT, const int WIDTH, const int HEIGHT, const Blur* blur);
     static void multiplayRealFFTs(fftw_complex *outFFT, const fftw_complex *kernelFFT, const int width, const int height);
     void cancelProcessing();
+    void resetCancellation();
     void setTVIterationsCount(int value);
     void setPreviewMethod(int value);
 
@@ -47,6 +49,7 @@ signals:
     void progressEvent(int, QString);
 
 private:
+    bool isCancelled();
     void removeFFTObjects();
     void setProgressInterval(int begin, int end, QString text);
     void setProgressSubValue(int percentValue);
@@ -57,7 +60,7 @@ private:
     void buildLaplacian(fftw_complex* outLaplacianFFT, const int WIDTH, const int HEIGHT);
     void doDeconvolutionForChannel(ProcessingContext* processingContext, const CurrentChannel channel);
 
-    volatile bool isProcessingCancelled;
+    QAtomicInt isProcessingCancelled;
 
     int beginCurrentProgress, endCurrentProgress;
     QString currentProgressText;

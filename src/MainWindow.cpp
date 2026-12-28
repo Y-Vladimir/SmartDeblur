@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include <QMimeData>
+#include <QImageReader>
 #include "ui_MainWindow.h"
 
 
@@ -28,11 +29,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     radius = 9;
     quality = 30;
+    feather = 20;
+    strength = 0;
+    motionLength = 0.1;
+    motionAngle = 0;
+    scaleFactor = 1;
+    imageId = 0;
 
     workerThread = new WorkerThread();
-
-    inputImage = NULL;
-    outputImage = NULL;
 
     createActions();
     initControls();
@@ -66,14 +70,22 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
 
 MainWindow::~MainWindow() {
+    delete workerThread; // cancels and joins
     delete ui;
 }
 
-void MainWindow::updatePreviewImage(int deconvolutionTime) {
+void MainWindow::updatePreviewImage(QImage result, int deconvolutionTime, int resultImageId) {
+    // Ignore results of the previously opened image
+    if (resultImageId != imageId) {
+        return;
+    }
+    outputImage = result;
+    ui->btnSave->setEnabled(true);
+    ui->btnShowOriginal->setEnabled(true);
     progressBar->setValue(0);
     progressBar->setVisible(false);
     // Hack to force update resized pixmap
-    imageLabel->setPixmap(QPixmap::fromImage(*outputImage));
+    imageLabel->setPixmap(QPixmap::fromImage(outputImage));
 
     lblDeconvolutionTime->setText(" Last operation time: " + QString::number(deconvolutionTime) + " ms ");
 }
@@ -122,18 +134,21 @@ Blur *MainWindow::generateBlurInfo(bool previewMode) {
 
 
 void MainWindow::updatePreviewDeconvolution() {
-    Blur* blur = generateBlurInfo(true);
-    if (inputImage) {
-        workerThread->deconvolutionRequest(inputImage, outputImage, blur);
-    }
+    requestDeconvolution(true);
 }
 
 
 void MainWindow::updateFullDeconvolution() {
-    Blur* blur = generateBlurInfo(false);
-    if (inputImage) {
-        workerThread->deconvolutionRequest(inputImage, outputImage, blur);
+    requestDeconvolution(false);
+}
+
+void MainWindow::requestDeconvolution(bool previewMode) {
+    Blur* blur = generateBlurInfo(previewMode);
+    if (inputImage.isNull()) {
+        delete blur;
+        return;
     }
+    workerThread->deconvolutionRequest(inputImage, blur, imageId);
 }
 
 void MainWindow::radiusChanged() {
@@ -264,55 +279,48 @@ void MainWindow::dropEvent(QDropEvent *event)
 }
 
 void MainWindow::openFile(QString fileName) {
-    delete(inputImage);
-    delete(outputImage);
-    inputImage = new QImage(fileName);
-
-    if (inputImage->isNull()) {
+    QImageReader reader(fileName);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 5, 0)
+    reader.setAutoTransform(true); // respect EXIF orientation
+#endif
+    QImage image = reader.read();
+    // Load into a local first: if it fails, the current image stays intact
+    if (image.isNull() || image.width() < 2 || image.height() < 2) {
         QMessageBox::information(this, tr("Smart Deblur"),
                                  tr("Cannot load %1.").arg(fileName));
         return;
     }
 
     // Resize image if it's necessary
-    int width = inputImage->width();
-    int height = inputImage->height();
-
-    if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
-        double resizeRatio = qMin(MAX_IMAGE_DIMENSION/width, MAX_IMAGE_DIMENSION/height);
-        width = width*resizeRatio;
-        height = height*resizeRatio;
-
-        width += width % 2;
-        height += height % 2;
-
-        inputImage = new QImage(inputImage->scaled(
-                                    width, height,
-                                    Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
-
-        QMessageBox::information(this, tr("Smart Deblur"),
-                                 tr("Image was resized to %1 * %2 for performance reasons")
-                                 .arg(width).arg(height));
+    bool isResized = image.width() > MAX_IMAGE_DIMENSION || image.height() > MAX_IMAGE_DIMENSION;
+    if (isResized) {
+        image = image.scaled(MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
 
-    // Crop image if sizes are odd
-    if (width%2 != 0 || height%2 !=0) {
-        width -= width % 2;
-        height -= height % 2;
-        inputImage = new QImage(inputImage->copy(0,0, width, height));
-    }
+    // Engine needs even sizes and reads pixels as QRgb, so grayscale/indexed/16-bit images must be converted
+    image = image.copy(0, 0, qMax(2, image.width() & ~1), qMax(2, image.height() & ~1)).convertToFormat(QImage::Format_RGB32);
 
-    lblImageSize->setText(tr(" Image Size: %1 x %2 ").arg(inputImage->width()).arg(inputImage->height()));
+    // Waits for the worker, so buffers are not freed while they are in use
+    int threadsCount = workerThread->initFFT(image);
+    inputImage = image;
+    outputImage = QImage();
+    imageId++;
 
-    ui->btnSave->setEnabled(true);
-    ui->btnShowOriginal->setEnabled(true);
+    lblThreadsCount->setText(tr(" Threads: %1 ").arg(threadsCount));
+    lblImageSize->setText(tr(" Image Size: %1 x %2 ").arg(inputImage.width()).arg(inputImage.height()));
+    // Enabled again when the first result arrives
+    ui->btnSave->setEnabled(false);
+    ui->btnShowOriginal->setEnabled(false);
 
-    outputImage = new QImage(inputImage->width(), inputImage->height(), QImage::Format_RGB32);
-    lblThreadsCount->setText(tr(" Threads: %1 ").arg(workerThread->initFFT(inputImage)));
-    imageLabel->setPixmap(QPixmap::fromImage(*inputImage));
-    // updateFullDeconvolution();
+    imageLabel->setPixmap(QPixmap::fromImage(inputImage));
     ui->checkBoxFitToWindow->setChecked(true);
     fitToWindow();
+
+    if (isResized) {
+        QMessageBox::information(this, tr("Smart Deblur"),
+                                 tr("Image was resized to %1 * %2 for performance reasons")
+                                 .arg(inputImage.width()).arg(inputImage.height()));
+    }
 }
 
 void MainWindow::open() {
@@ -327,7 +335,7 @@ void MainWindow::save() {
     QString fileName = QFileDialog::getSaveFileName(this,
                                                     tr("Save File"), QDir::currentPath(),tr("Images (*.png *.jpg)"));
     if (!fileName.isEmpty()) {
-        outputImage->save(fileName);
+        outputImage.save(fileName);
     }
 }
 
@@ -353,8 +361,8 @@ void MainWindow::fitToWindow() {
     }
 
     double factor = qMin(
-                ui->scrollArea->width()/((double)inputImage->width()),
-                ui->scrollArea->height()/((double)inputImage->height()));
+                ui->scrollArea->width()/((double)inputImage.width()),
+                ui->scrollArea->height()/((double)inputImage.height()));
     if (factor > 1) {
         factor = 1;
     }
@@ -369,11 +377,11 @@ void MainWindow::help() {
 }
 
 void MainWindow::showOriginalPressed() {
-    imageLabel->setPixmap(QPixmap::fromImage(*inputImage));
+    imageLabel->setPixmap(QPixmap::fromImage(inputImage));
 }
 
 void MainWindow::showOriginalReleased() {
-    imageLabel->setPixmap(QPixmap::fromImage(*outputImage));
+    imageLabel->setPixmap(QPixmap::fromImage(outputImage));
 }
 
 
@@ -400,6 +408,10 @@ void MainWindow::initControls() {
 
     ui->sliderMotionLength->setValue(1);
     ui->sliderMotionAngle->setValue(0);
+
+    // setValue() doesn't emit valueChanged() if the value is the same, so sync explicitly
+    kernelStrengthChanged();
+    motionAngleChanged();
 
     ui->comboBoxType->setCurrentIndex(0);
     defectTypeChanged(0);
@@ -442,7 +454,7 @@ void MainWindow::createActions() {
     connect(ui->comboBoxType, SIGNAL(currentIndexChanged(int)), this, SLOT(defectTypeChanged(int)));
     //connect(ui->, SIGNAL())
 
-    connect(workerThread, SIGNAL(deconvolutionFinished(int)), SLOT(updatePreviewImage(int)));
+    connect(workerThread, SIGNAL(deconvolutionFinished(QImage,int,int)), SLOT(updatePreviewImage(QImage,int,int)));
     connect(workerThread->getDeconvolutionTool(), SIGNAL(progressEvent(int, QString)), this, SLOT(updateProgress(int, QString)));
 
     connect(ui->imageSizeLimitSpinBox, SIGNAL(valueChanged(int)), SLOT(imageSizeLimitChanged(int)));
