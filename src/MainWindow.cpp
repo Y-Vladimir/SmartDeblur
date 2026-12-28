@@ -7,6 +7,7 @@
 
 const double MainWindow::MAX_IMAGE_PIXELS = 3000000;
 double MainWindow::MAX_IMAGE_DIMENSION = 3000;
+const int MainWindow::SAVE_QUALITY = 95;
 const QString MainWindow::appVersion = "1.27";
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow) {
@@ -186,7 +187,7 @@ void MainWindow::motionLengthChanged() {
 
 void MainWindow::motionAngleChanged() {
     motionAngle = ui->sliderMotionAngle->value();
-    ui->labelMotionAngle->setText(QString::number(motionAngle) + "°");
+    ui->labelMotionAngle->setText(QString::number(motionAngle) + QChar(0x00B0));
     updatePreviewDeconvolution();
 }
 
@@ -332,10 +333,19 @@ void MainWindow::open() {
 }
 
 void MainWindow::save() {
-    QString fileName = QFileDialog::getSaveFileName(this,
-                                                    tr("Save File"), QDir::currentPath(),tr("Images (*.png *.jpg)"));
-    if (!fileName.isEmpty()) {
-        outputImage.save(fileName);
+    QFileDialog dialog(this, tr("Save File"), QDir::currentPath(), tr("Images (*.png *.jpg)"));
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    // Without extension QImage can't choose a format and saves nothing.
+    // Let the dialog add it, so it also asks before overwriting
+    dialog.setDefaultSuffix("png");
+    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) {
+        return;
+    }
+
+    QString fileName = dialog.selectedFiles().first();
+    if (!outputImage.save(fileName, 0, SAVE_QUALITY)) {
+        QMessageBox::warning(this, tr("Smart Deblur"),
+                             tr("Cannot save %1.").arg(fileName));
     }
 }
 
@@ -351,8 +361,7 @@ void MainWindow::zoomOut() {
 
 void MainWindow::actualSize() {
     ui->checkBoxFitToWindow->setChecked(false);
-    scaleFactor = 1;
-    scaleImage(scaleFactor);
+    scaleImage(1);
 }
 
 void MainWindow::fitToWindow() {
@@ -371,7 +380,8 @@ void MainWindow::fitToWindow() {
 
 void MainWindow::help() {
     helpDialog->exec();
-    if (helpDialog->isOpenExampleAfterClose()) {
+    // Never replace an image the user is working on
+    if (inputImage.isNull() && helpDialog->isOpenExampleAfterClose()) {
         openFile(":/SmartDeblur/Icons/BlurExample1.jpg");
     }
 }
@@ -390,11 +400,16 @@ void MainWindow::scaleImage(double factor) {
         return;
     }
 
-    scaleFactor =factor;
+    // To keep the view center, scroll bars need a relative change and their values before the resize
+    double relativeFactor = factor / scaleFactor;
+    int horizontalValue = ui->scrollArea->horizontalScrollBar()->value();
+    int verticalValue = ui->scrollArea->verticalScrollBar()->value();
+
+    scaleFactor = factor;
     imageLabel->resize(scaleFactor * imageLabel->pixmap()->size());
 
-    adjustScrollBar(ui->scrollArea->horizontalScrollBar(), factor);
-    adjustScrollBar(ui->scrollArea->verticalScrollBar(), factor);
+    adjustScrollBar(ui->scrollArea->horizontalScrollBar(), horizontalValue, relativeFactor);
+    adjustScrollBar(ui->scrollArea->verticalScrollBar(), verticalValue, relativeFactor);
 
     ui->btnZoomIn->setEnabled(scaleFactor < 1.0);
     ui->btnZoomOut->setEnabled(scaleFactor > 0.3);
@@ -462,8 +477,8 @@ void MainWindow::createActions() {
     connect(ui->previewMethodComboBox, SIGNAL(currentIndexChanged(int)), SLOT(previewMethodChanged(int)));
 }
 
-void MainWindow::adjustScrollBar(QScrollBar *scrollBar, double factor) {
-    scrollBar->setValue(int(factor * scrollBar->value()
+void MainWindow::adjustScrollBar(QScrollBar *scrollBar, int oldValue, double factor) {
+    scrollBar->setValue(int(factor * oldValue
                             + ((factor - 1) * scrollBar->pageStep()/2)));
 }
 

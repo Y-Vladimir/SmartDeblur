@@ -47,6 +47,7 @@ class MainWindow : public QMainWindow
 public:
     static const double MAX_IMAGE_PIXELS;
     static double MAX_IMAGE_DIMENSION;
+    static const int SAVE_QUALITY;
 
     explicit MainWindow(QWidget *parent = 0);
     ~MainWindow();
@@ -83,7 +84,7 @@ private:
     void scaleImage(double factor);
     void initControls();
     void createActions();
-    void adjustScrollBar(QScrollBar *scrollBar, double factor);
+    void adjustScrollBar(QScrollBar *scrollBar, int oldValue, double factor);
     void openFile(QString fileName);
 
 
