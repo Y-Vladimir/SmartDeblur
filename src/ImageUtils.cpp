@@ -94,8 +94,8 @@ QImage *ImageUtils::buildKernelImage(const MotionBlur* motionBlur) {
 }
 
 QImage *ImageUtils::buildKernelImage(const GaussianBlur* gaussianBlur) {
-    // Double radius plus 2*3 pixels to ensure that generated kernel will be fitted inside the image
-    int size = 3.5 * gaussianBlur->radius + 6;
+    // Radius here is sigma: take 3 sigmas to each side plus 2*3 pixels, so that kernel tails are not cut off
+    int size = 6 * gaussianBlur->radius + 6;
     size += size%2;
 
     QImage* kernelImage = new QImage(size, size, QImage::Format_RGB32);
