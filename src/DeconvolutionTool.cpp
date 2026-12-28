@@ -5,6 +5,7 @@ DeconvolutionTool::DeconvolutionTool(QObject* parent):QObject(parent) {
 #ifndef HAVE_CUFFT
     threadsCount = QThread::idealThreadCount() > 0 ? QThread::idealThreadCount() : 2;
     qDebug("Init Multi-Threading with threads count: %d", threadsCount);
+    fftw_init_threads();
     fftw_plan_with_nthreads(threadsCount);
 #else
     threadsCount = 1;
@@ -81,18 +82,19 @@ void DeconvolutionTool::initFFT(const QImage *inputImage) {
     laplacianMatrixFFT = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * (width/2+1) * height);
     setProgressSubValue(10);
 
-    // Init FFTW plan to optimize speed - init once and use many times
+    // Init FFTW plan to optimize speed - init once and use many times.
+    // FFTW_ESTIMATE creates plans in milliseconds, FFTW_MEASURE freezes the window for seconds and is not faster here
     // Column-major Format used. When creating the plan, simply pass
     // the dimensions of the array to the planner in reverse order (width, height..) -> (height, width...)
-    realForwardPlan = fftw_plan_dft_r2c_2d(height, width, inputImageMatrix, inputImageFFT, FFTW_MEASURE);
+    realForwardPlan = fftw_plan_dft_r2c_2d(height, width, inputImageMatrix, inputImageFFT, FFTW_ESTIMATE);
     setProgressSubValue(30);
-    realForwardKernelPlan = fftw_plan_dft_r2c_2d(height, width, kernelMatrix, kernelFFT, FFTW_MEASURE);
+    realForwardKernelPlan = fftw_plan_dft_r2c_2d(height, width, kernelMatrix, kernelFFT, FFTW_ESTIMATE);
     setProgressSubValue(50);
-    realBackwardPlan = fftw_plan_dft_c2r_2d(height, width, inputImageFFT, outputImageMatrix, FFTW_MEASURE);
+    realBackwardPlan = fftw_plan_dft_c2r_2d(height, width, inputImageFFT, outputImageMatrix, FFTW_ESTIMATE);
     setProgressSubValue(70);
-    forwardLaplacianPlan = fftw_plan_dft_r2c_2d(height, width, laplacianMatrix, laplacianMatrixFFT, FFTW_MEASURE);
+    forwardLaplacianPlan = fftw_plan_dft_r2c_2d(height, width, laplacianMatrix, laplacianMatrixFFT, FFTW_ESTIMATE);
     setProgressSubValue(90);
-    backwardLaplacianPlan = fftw_plan_dft_c2r_2d(height, width, laplacianMatrixFFT, outLaplacianMatrix, FFTW_MEASURE);
+    backwardLaplacianPlan = fftw_plan_dft_c2r_2d(height, width, laplacianMatrixFFT, outLaplacianMatrix, FFTW_ESTIMATE);
     setProgressSubValue(100);
 
     qDebug("initFFT: %d ms", time.elapsed());
