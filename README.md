@@ -2,7 +2,7 @@ SmartDeblur 1.28
 ===========
 
 SmartDeblur is a tool for restoring defocused and blurred images.
-<br/>Written in C++ using Qt 4.8.
+<br/>Written in C++ using Qt.
 <br/>Algorithm based on several deconvolution techniques (Wiener, Tikhonov, Total Variation prior). Supported defect types are:
 <ul>
     <li>Out of Focus blur (with kernel deep tuning)</li>
@@ -51,9 +51,12 @@ The deconvolution engine is in `src/engine`, it doesn't depend on Qt. `src/Smart
 
 Download
 ========
-Version 1.27: <br/>
-[SmartDeblur-1.27-win.zip](https://github.com/downloads/Y-Vladimir/SmartDeblur/SmartDeblur-1.27-win.zip)<br/>
-[SmartDeblur-1.27-mac.dmg](https://github.com/downloads/gibbonweb/SmartDeblur/SmartDeblur-1.27-mac.dmg)
+Version 1.28, Windows 10 or later (64-bit): <br/>
+[SmartDeblur-1.28-win.zip](https://github.com/Y-Vladimir/SmartDeblur/raw/master/dist/SmartDeblur-1.28-win.zip)
+
+Version 1.27, older Windows and Mac OS X: <br/>
+[SmartDeblur-1.27-win.zip](https://github.com/Y-Vladimir/SmartDeblur/raw/master/dist/SmartDeblur-1.27-win.zip)<br/>
+[SmartDeblur-1.27-mac.dmg](https://github.com/Y-Vladimir/SmartDeblur/raw/master/dist/SmartDeblur-1.27-mac.dmg)
 
 License
 ========
