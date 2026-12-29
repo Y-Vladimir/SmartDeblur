@@ -15,7 +15,7 @@ static int getIdealThreadsCount() {
 DeconvolutionTool::DeconvolutionTool(QObject* parent) :
     QObject(parent),
     isProcessingCancelled(false),
-    tvIterationsCount(500),
+    tvIterationsCount(20),
     previewMethod(0),
     isLinearLight(false),
     threadsCount(getIdealThreadsCount()),

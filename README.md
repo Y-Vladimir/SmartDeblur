@@ -28,7 +28,7 @@ Features
 ========
 <ul>
     <li>High speed. Processing a 2048*1500 pixel image takes about 300ms in the Preview mode (when
-        adjustment sliders can move). But high-quality processing may take a few minutes
+        adjustment sliders can move). High-quality processing takes several seconds
     </li>
     <li>Real-time parameters changes applying (without any preview button)</li>
     <li>Full resolution processing (without small preview window)</li>

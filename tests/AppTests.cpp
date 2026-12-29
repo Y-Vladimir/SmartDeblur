@@ -71,6 +71,7 @@ private:
     QString path(const QString& name) { return dir.path() + "/" + name; }
     void drop(const QString& fileName);
     void setRadius(int value) { find<QSlider>("sliderRadius")->setValue(value); }
+    void setIterationsCount(int value);
     void startHighQuality();
     bool hasResult() { return find<QToolButton>("btnSave")->isEnabled(); }
     QImage getShownImage();
@@ -231,8 +232,15 @@ void AppTests::drop(const QString& fileName) {
     QApplication::sendEvent(window.data(), &event);
 }
 
+// Many iterations give enough time to do something during the processing
+void AppTests::setIterationsCount(int value) {
+    QSpinBox* spinBox = find<QSpinBox>("tvIterationsCountSpinBox");
+    spinBox->setMaximum(value);
+    spinBox->setValue(value);
+}
+
 void AppTests::startHighQuality() {
-    find<QSpinBox>("tvIterationsCountSpinBox")->setValue(5000);
+    setIterationsCount(5000);
     QMetaObject::invokeMethod(find<QSlider>("sliderRadius"), "sliderReleased");
     QTRY_VERIFY(window->findChild<QProgressBar*>()->format().contains("High-Quality"));
 }
@@ -359,7 +367,7 @@ void AppTests::neverShowsUnfinishedImage() {
     QTRY_VERIFY(!getShownImage().isGrayscale());
     const QImage preview = getShownImage();
 
-    find<QSpinBox>("tvIterationsCountSpinBox")->setValue(300);
+    setIterationsCount(300);
     QToolButton* showOriginal = find<QToolButton>("btnShowOriginal");
     QProgressBar* progress = window->findChild<QProgressBar*>();
     QMetaObject::invokeMethod(find<QSlider>("sliderRadius"), "sliderReleased");

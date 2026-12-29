@@ -197,15 +197,15 @@ static void testRestoration() {
     const Kernel focus = buildFocusKernel(4, 20, 0);
     const Kernel motion = buildMotionKernel(6, 30);
     const Kernel gaussian = buildGaussianKernel(2);
-    const TotalVariationSolver totalVariation(300);
+    const TotalVariationSolver totalVariation(20);
 
     checkAtLeast(getImprovement(focus, WienerSolver(), 4), 4.3, "focus, Wiener, dB");
     checkAtLeast(getImprovement(focus, TikhonovSolver(), 4), 3, "focus, Tikhonov, dB");
-    checkAtLeast(getImprovement(focus, totalVariation, 4), 6.5, "focus, Total Variation, dB");
+    checkAtLeast(getImprovement(focus, totalVariation, 4), 8.5, "focus, Total Variation, dB");
     checkAtLeast(getImprovement(motion, WienerSolver(), 6), 5.8, "motion, Wiener, dB");
-    checkAtLeast(getImprovement(motion, totalVariation, 6), 9, "motion, Total Variation, dB");
+    checkAtLeast(getImprovement(motion, totalVariation, 6), 11.5, "motion, Total Variation, dB");
     checkAtLeast(getImprovement(gaussian, WienerSolver(), 2), 3.2, "gaussian, Wiener, dB");
-    checkAtLeast(getImprovement(gaussian, totalVariation, 2), 3.9, "gaussian, Total Variation, dB");
+    checkAtLeast(getImprovement(gaussian, totalVariation, 2), 5.1, "gaussian, Total Variation, dB");
 }
 
 // Real shake is not symmetric. If phase of the kernel is ignored, the image is not restored at all
@@ -218,7 +218,7 @@ static void testAsymmetricKernel() {
     kernel.normalize();
     checkAtLeast(getImprovement(kernel, WienerSolver(), 5), 12, "Wiener, dB");
     checkAtLeast(getImprovement(kernel, TikhonovSolver(), 5), 11, "Tikhonov, dB");
-    checkAtLeast(getImprovement(kernel, TotalVariationSolver(300), 5), 18, "Total Variation, dB");
+    checkAtLeast(getImprovement(kernel, TotalVariationSolver(20), 5), 22, "Total Variation, dB");
 }
 
 static void testFlatImage() {
