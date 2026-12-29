@@ -38,6 +38,17 @@ Features
     <li>Deconvolution methods: Wiener, Tikhonov, Total Variation prior</li>
 </ul>
 
+Build
+=====
+You need CMake, Qt 5 or Qt 6 and FFTW 3. On Ubuntu:
+
+    sudo apt-get install cmake g++ qt6-base-dev libgl1-mesa-dev libfftw3-dev
+    cmake -S . -B build
+    cmake --build build --parallel
+    ctest --test-dir build --output-on-failure
+
+The deconvolution engine is in `src/engine`, it doesn't depend on Qt. `src/SmartDeblur.pro` can be used to build the application by qmake.
+
 Download
 ========
 Version 1.27: <br/>

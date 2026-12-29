@@ -1,7 +1,7 @@
 #ifndef BLUR_H
 #define BLUR_H
 
-#include <QString>
+#include "engine/Kernel.h"
 
 enum ProcessMode {
     PREVIEW_GRAY,
@@ -16,7 +16,7 @@ public:
     ProcessMode mode;
     double radius;
     double smooth;
-    const virtual QString getName() const = 0;
+    virtual Kernel buildKernel() const = 0;
 };
 
 #endif // BLUR_H

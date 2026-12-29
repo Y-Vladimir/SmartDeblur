@@ -1,0 +1,75 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, Qt 5
+            packages: qtbase5-dev
+          - name: Linux, Qt 6
+            packages: qt6-base-dev libgl1-mesa-dev
+          - name: Linux, Qt 6, sanitizers
+            packages: qt6-base-dev libgl1-mesa-dev
+            options: -DSMARTDEBLUR_SANITIZE=ON
+    env:
+      # Qt and its plugins have their own leaks at exit
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfftw3-dev ${{ matrix.packages }}
+      - name: Build
+        run: |
+          cmake -S . -B build ${{ matrix.options }}
+          cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  windows:
+    name: Windows, Qt 6
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install FFTW
+        run: vcpkg install "fftw3[threads]:x64-windows"
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build --build-config Release --output-on-failure
+
+  macos:
+    name: macOS, Qt 6
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install FFTW
+        run: brew install fftw
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.3'
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$(brew --prefix)"
+          cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

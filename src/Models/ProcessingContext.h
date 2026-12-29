@@ -1,21 +1,19 @@
 #ifndef PROCESSINGCONTEXT_H
 #define PROCESSINGCONTEXT_H
 
-#include "ImageUtils.h"
+#include <complex>
+#include <functional>
+#include <vector>
 
-class ProcessingContext {
+#include "engine/FftWorkspace.h"
 
-public:
-    QImage *inputImage;
-    QImage *outputImage;
-    double *inputImageMatrix;
-    double *outputImageMatrix;
-    fftw_complex *inputImageFFT;
-    fftw_complex *outputImageFFT;
-    fftw_complex *kernelFFT;
-    int width;
-    int height;
-    Blur *blur;
+// Everything that a solver needs to process one channel
+struct ProcessingContext {
+    FftWorkspace& workspace;
+    const std::vector<std::complex<double> >& kernelSpectrum;
+    double smooth;
+    std::function<void(int percent)> onProgress;
+    std::function<bool()> isCanceled;
 };
 
 #endif // PROCESSINGCONTEXT_H

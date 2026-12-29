@@ -8,8 +8,8 @@ class FocusBlur : public Blur
 public:
     double edgeFeather;
     double correctionStrength;
-    const QString getName() const{
-        return "FocusBlur";
+    Kernel buildKernel() const {
+        return buildFocusKernel(radius, edgeFeather, correctionStrength);
     }
 };
 

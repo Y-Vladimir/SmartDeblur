@@ -1,117 +1,88 @@
-project(SmartDeblur)
+#------------------------------------------------------------------------------
+# FFTW, double precision
+#
+find_path(FFTW_INCLUDE_DIR fftw3.h)
+find_library(FFTW_LIBRARY NAMES fftw3 libfftw3-3)
+# Some builds of FFTW have threads support inside the main library
+find_library(FFTW_THREADS_LIBRARY NAMES fftw3_threads)
 
-cmake_minimum_required(VERSION 2.8)
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  # Bundled version is 32-bit only
+  find_path(FFTW_INCLUDE_DIR fftw3.h PATHS ${CMAKE_CURRENT_SOURCE_DIR}/FFTW)
+  find_library(FFTW_LIBRARY NAMES libfftw3-3 PATHS ${CMAKE_CURRENT_SOURCE_DIR}/FFTW/libs)
+endif()
+if(NOT FFTW_INCLUDE_DIR OR NOT FFTW_LIBRARY)
+  message(FATAL_ERROR "FFTW3 is not found. Install it or set FFTW_INCLUDE_DIR and FFTW_LIBRARY")
+endif()
 
 #------------------------------------------------------------------------------
-# CPack
+# Deconvolution engine. It must not depend on Qt
 #
-include(CPack)
-
-#------------------------------------------------------------------------------
-# Additional Qt libraries
-#
-set(QT_USE_QT3SUPPORT TRUE)
-set(QT_USE_QTNETWORK TRUE)
-set(QT_USE_QTWEBKIT TRUE)
-set(QT_USE_QTXML TRUE)
-
-#------------------------------------------------------------------------------
-# Find Qt
-#
-find_package(Qt4 REQUIRED)
-include(${QT_USE_FILE})
-
-
-#------------------------------------------------------------------------------
-# SmartDeblur UI
-#
-set(SmartDeblur_UI_SRCS
-  HelpDialog.ui
-  MainWindow.ui
+add_library(SmartDeblurEngine STATIC
+  engine/Deconvolver.cpp
+  engine/Deconvolver.h
+  engine/FftWorkspace.cpp
+  engine/FftWorkspace.h
+  engine/Kernel.cpp
+  engine/Kernel.h
+  engine/Solvers.cpp
+  engine/Solvers.h
+  Models/ProcessingContext.h
   )
+target_compile_features(SmartDeblurEngine PUBLIC cxx_std_11)
+target_include_directories(SmartDeblurEngine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${FFTW_INCLUDE_DIR})
+if(FFTW_THREADS_LIBRARY)
+  target_link_libraries(SmartDeblurEngine PUBLIC ${FFTW_THREADS_LIBRARY})
+endif()
+find_package(Threads REQUIRED)
+target_link_libraries(SmartDeblurEngine PUBLIC ${FFTW_LIBRARY} Threads::Threads)
 
-set(SmartDeblur_SRCS
+#------------------------------------------------------------------------------
+# Application, Qt 5 or Qt 6
+#
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network Xml)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+
+# Everything except main() is a library to use it from tests
+add_library(SmartDeblurApp STATIC
   CheckUpdatesThread.cpp
   CheckUpdatesThread.h
   DeconvolutionTool.cpp
   DeconvolutionTool.h
   HelpDialog.cpp
   HelpDialog.h
+  HelpDialog.ui
   ImageUtils.cpp
   ImageUtils.h
   MainWindow.cpp
   MainWindow.h
+  MainWindow.ui
+  Models/Blur.h
+  Models/FocusBlur.h
+  Models/GaussianBlur.h
+  Models/MotionBlur.h
   WorkerThread.cpp
   WorkerThread.h
+  )
+target_link_libraries(SmartDeblurApp PUBLIC
+  SmartDeblurEngine
+  Qt${QT_VERSION_MAJOR}::Widgets
+  Qt${QT_VERSION_MAJOR}::Network
+  Qt${QT_VERSION_MAJOR}::Xml
+  )
+
+add_executable(SmartDeblur WIN32
   main.cpp
-  )
-
-set(SmartDeblur_MOC_H
-  CheckUpdatesThread.h
-  DeconvolutionTool.h
-  HelpDialog.h
-  MainWindow.h
-  WorkerThread.h
-  )
-
-set(SmartDeblur_RESOURCES
   MainResources.qrc
   )
-
-QT4_WRAP_UI(SmartDeblur_UI_CXX ${SmartDeblur_UI_SRCS})
-QT4_WRAP_CPP(SmartDeblur_MOC_SRCS ${SmartDeblur_MOC_H})
-QT4_ADD_RESOURCES(SmartDeblur_QRC_SRCS ${SmartDeblur_RESOURCES})
-
-#------------------------------------------------------------------------------
-# FFTW
-#
-set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/FFTW)
-
-set(USE_SYSTEM_FFTW OFF
-      CACHE BOOL
-	  "Use system FFTW")
-include(External_FFTW)
-
-include_directories(
-  ${CMAKE_CURRENT_BINARY_DIR}
-  ${FFTW_INCLUDES}
-  ${CMAKE_CURRENT_SOURCE_DIR}
-  ${QT_INCLUDES}
-  )
-
-add_subdirectory(Models)
-
-#------------------------------------------------------------------------------
-# SmartDeblur executable
-#
-add_executable(SmartDeblur
-  ${Models_SRCS}
-  ${SmartDeblur_MOC_H}
-  ${SmartDeblur_MOC_SRCS}
-  ${SmartDeblur_QRC_SRCS}
-  ${SmartDeblur_SRCS}
-  ${SmartDeblur_UI_CXX}
-  )
-
-add_dependencies(SmartDeblur FFTW)
-target_link_libraries(SmartDeblur
-  ${FFTW_LIBRARIES}
-  ${FFTW_THREADS_LIBRARIES}
-  ${QT_LIBRARIES}
-  )
-
-install(TARGETS SmartDeblur
-  RUNTIME DESTINATION bin
-  LIBRARY DESTINATION lib
-  ARCHIVE DESTINATION lib
-  )
-
-#------------------------------------------------------------------------------
-# Copy libfftw3.dll file to install/bin in Windows
-#
 if(WIN32)
-  string(REPLACE ".lib" ".dll" FFTW_LIBRARY_DLL ${FFTW_LIBRARIES})
-  install(FILES ${FFTW_LIBRARY_DLL}
-    DESTINATION bin
-	)
+  enable_language(RC)
+  target_sources(SmartDeblur PRIVATE SmartDeblur.rc)
 endif()
+target_link_libraries(SmartDeblur PRIVATE SmartDeblurApp)
+
+install(TARGETS SmartDeblur RUNTIME DESTINATION bin)

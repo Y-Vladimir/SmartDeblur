@@ -7,8 +7,9 @@ class MotionBlur : public Blur
 {
 public:
     double angle;
-    const QString getName() const{
-        return "MotionBlur";
+    // Radius is a half of the motion length
+    Kernel buildKernel() const {
+        return buildMotionKernel(radius, angle);
     }
 };
 

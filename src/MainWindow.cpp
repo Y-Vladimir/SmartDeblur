@@ -103,32 +103,28 @@ void MainWindow::updateProgress(int value, QString text) {
 
 Blur *MainWindow::generateBlurInfo(bool previewMode) {
     Blur* blur;
-    QImage* kernelImage;
-    if (ui->comboBoxType->currentIndex() == 0) {
-        FocusBlur* focusBlur = new FocusBlur();
-        focusBlur->radius = radius;
-        focusBlur->edgeFeather = feather;
-        focusBlur->correctionStrength = strength;
-        kernelImage = ImageUtils::buildKernelImage(focusBlur);
-        blur = focusBlur;
-    } else if (ui->comboBoxType->currentIndex() == 1) {
+    if (ui->comboBoxType->currentIndex() == 1) {
         MotionBlur* motionBlur = new MotionBlur();
         motionBlur->radius = motionLength;
         motionBlur->angle = motionAngle;
-        kernelImage = ImageUtils::buildKernelImage(motionBlur);
         blur = motionBlur;
     } else if (ui->comboBoxType->currentIndex() == 2) {
         GaussianBlur* gaussianBlur = new GaussianBlur();
         gaussianBlur->radius = radius;
-        kernelImage = ImageUtils::buildKernelImage(gaussianBlur);
         blur = gaussianBlur;
+    } else {
+        FocusBlur* focusBlur = new FocusBlur();
+        focusBlur->radius = radius;
+        focusBlur->edgeFeather = feather;
+        focusBlur->correctionStrength = strength;
+        blur = focusBlur;
     }
 
     blur->smooth = quality;
     blur->mode = previewMode ? PREVIEW_GRAY : HIGH_QUALITY;
     // Update kernel preview
-    ui->labelKernelPreview->setPixmap(QPixmap::fromImage(kernelImage->scaled(ui->labelKernelPreview->size())));
-    delete(kernelImage);
+    QImage kernelImage = ImageUtils::buildKernelImage(blur->buildKernel());
+    ui->labelKernelPreview->setPixmap(QPixmap::fromImage(kernelImage.scaled(ui->labelKernelPreview->size())));
 
     return blur;
 }
@@ -365,7 +361,7 @@ void MainWindow::actualSize() {
 }
 
 void MainWindow::fitToWindow() {
-    if (!imageLabel->pixmap()) {
+    if (inputImage.isNull()) {
         return;
     }
 
@@ -396,7 +392,7 @@ void MainWindow::showOriginalReleased() {
 
 
 void MainWindow::scaleImage(double factor) {
-    if (!imageLabel->pixmap()) {
+    if (inputImage.isNull()) {
         return;
     }
 
@@ -406,7 +402,7 @@ void MainWindow::scaleImage(double factor) {
     int verticalValue = ui->scrollArea->verticalScrollBar()->value();
 
     scaleFactor = factor;
-    imageLabel->resize(scaleFactor * imageLabel->pixmap()->size());
+    imageLabel->resize(scaleFactor * inputImage.size());
 
     adjustScrollBar(ui->scrollArea->horizontalScrollBar(), horizontalValue, relativeFactor);
     adjustScrollBar(ui->scrollArea->verticalScrollBar(), verticalValue, relativeFactor);

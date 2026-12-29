@@ -1,30 +1,9 @@
 #ifndef IMAGEUTILS_H
 #define IMAGEUTILS_H
 
-#ifdef _MSC_VER
-#define _USE_MATH_DEFINES
-#include <cmath>
-#else
-#include <math.h>
-#endif
-
-#if defined(HAVE_CUFFT)
-#include <cufftw.h>
-#elif defined (Q_WS_WIN)
-#include "fftw3.h"
-#else
-#include <fftw3.h>
-#endif
-
-#include <QDebug>
-#include <QTime>
+#include <vector>
 #include <QImage>
-#include <QPainter>
-#include "Models/Blur.h"
-#include "Models/FocusBlur.h"
-#include "Models/MotionBlur.h"
-#include "Models/GaussianBlur.h"
-#include "Models/ProcessingContext.h"
+#include "engine/Kernel.h"
 
 enum CurrentChannel {
     RED,
@@ -33,24 +12,15 @@ enum CurrentChannel {
     GRAY
 };
 
-
-// Optimized version of pow(-1, x+y)
-inline signed char centerFFTKoef(int x, int y) {
-    return((x+y) & 1) == 0 ? 1 : -1;
-    // return pow(-1, x+y);
-    // return 1;
-}
-
+// Conversion between Qt images and matrices of the engine
 class ImageUtils {
 
 public:
-    static QImage* buildKernelImage(const FocusBlur* focusBlur);
-    static QImage* buildKernelImage(const MotionBlur* motionBlur);
-    static QImage *buildKernelImage(const GaussianBlur* gaussianBlur);
-
-    static void fillInputMatrix(ProcessingContext *processingContext, const CurrentChannel channel);
-    static void fillMatrixFromImage(ProcessingContext *processingContext, const CurrentChannel channel);
-    static void fillImageFromMatrix(ProcessingContext *processingContext, const CurrentChannel channel);
+    // Image must have 32-bit format
+    static void fillMatrixFromImage(std::vector<double>& matrix, const QImage& image, const CurrentChannel channel);
+    // Channels must be written in the order RED, GREEN, BLUE
+    static void fillImageFromMatrix(QImage& image, const std::vector<double>& matrix, const CurrentChannel channel);
+    static QImage buildKernelImage(const Kernel& kernel);
 };
 
 #endif // IMAGEUTILS_H

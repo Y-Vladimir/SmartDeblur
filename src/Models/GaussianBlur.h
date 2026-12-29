@@ -6,8 +6,9 @@
 class GaussianBlur : public Blur
 {
 public:
-    const QString getName() const{
-        return "GaussianBlur";
+    // Radius is sigma
+    Kernel buildKernel() const {
+        return buildGaussianKernel(radius);
     }
 };
 

@@ -1,45 +1,29 @@
 #ifndef DECONVOLUTIONTHREAD_H
 #define DECONVOLUTIONTHREAD_H
 
-#include <QThread>
-#include <QDebug>
+#include <atomic>
 #include <QImage>
-#include <QPainter>
-#include <QTime>
-#include <QThread>
-#include <QPixmap>
 #include <QObject>
-#include <QAtomicInt>
-#include <QApplication>
-#include <time.h>
-
-#ifdef _MSC_VER
-#define _USE_MATH_DEFINES
-#include <cmath>
-#else
-#include <math.h>
-#endif
+#include <QString>
 
 #include "ImageUtils.h"
-#include "Models/ProcessingContext.h"
+#include "Models/Blur.h"
+#include "engine/Deconvolver.h"
 
-#include <typeinfo>
-
-
-
+// Connects the deconvolution engine with Qt: converts images and reports progress by signals
 class DeconvolutionTool : public QObject
 {
     Q_OBJECT
 
 public:
     DeconvolutionTool(QObject* parent = 0);
-    ~DeconvolutionTool();
-    void initFFT(const QImage *inputImage);
-    bool doDeconvolution(QImage *inputImage, QImage *outputImage, Blur *blur);
+    void initFFT(const QImage &inputImage);
+    // Images must have 32-bit format and the same size as in initFFT.
+    // Returns false if processing was canceled
+    bool doDeconvolution(const QImage &inputImage, QImage &outputImage, const Blur &blur);
     int getThreadsCount();
-    static void visualizeFFT(fftw_complex *fft, const int WIDTH, const int HEIGHT, QString path);
-    static void buildKernel(double* outKernelFFT, const int WIDTH, const int HEIGHT, const Blur* blur);
-    static void multiplayRealFFTs(fftw_complex *outFFT, const fftw_complex *kernelFFT, const int width, const int height);
+
+    // These methods can be called from any thread
     void cancelProcessing();
     void resetCancellation();
     void setTVIterationsCount(int value);
@@ -49,45 +33,16 @@ signals:
     void progressEvent(int, QString);
 
 private:
-    bool isCancelled();
-    void removeFFTObjects();
-    void setProgressInterval(int begin, int end, QString text);
-    void setProgressSubValue(int percentValue);
-    void deconvolutionByWiener(ProcessingContext* processingContext);
-    void deconvolutionByTikhonov(ProcessingContext *processingContext);
-    void deconvolutionByTotalVariationPrior(ProcessingContext *processingContext);
+    bool doDeconvolutionForChannel(const QImage &inputImage, QImage &outputImage, const Blur &blur, const Solver &solver,
+                                   CurrentChannel channel, int beginProgress, int endProgress, const QString &progressText);
 
-    void buildLaplacian(fftw_complex* outLaplacianFFT, const int WIDTH, const int HEIGHT);
-    void doDeconvolutionForChannel(ProcessingContext* processingContext, const CurrentChannel channel);
+    std::atomic<bool> isProcessingCancelled;
+    std::atomic<int> tvIterationsCount;
+    std::atomic<int> previewMethod;
 
-    QAtomicInt isProcessingCancelled;
-
-    int beginCurrentProgress, endCurrentProgress;
-    QString currentProgressText;
-
-    int width, height;
     int threadsCount;
-    int tvIterationsCount;
-    int previewMethod;
-
-    double *inputImageMatrix;    
-    double *outputImageMatrix;    
-    double *kernelMatrix;
-
-    fftw_complex *inputImageFFT;
-    fftw_complex *outputImageFFT;
-    fftw_complex *kernelFFT;
-    fftw_complex *kernelTempFFT;
-
-    fftw_plan realForwardPlan;
-    fftw_plan realBackwardPlan;
-    fftw_plan realForwardKernelPlan;
-    fftw_plan forwardLaplacianPlan;
-    fftw_plan backwardLaplacianPlan;
-
-    double *laplacianMatrix;
-    double *outLaplacianMatrix;
-    fftw_complex *laplacianMatrixFFT;
+    Deconvolver deconvolver;
+    std::vector<double> channelMatrix;
 };
 
 

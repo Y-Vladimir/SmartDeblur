@@ -1,5 +1,6 @@
 #include "WorkerThread.h"
 
+#include <QElapsedTimer>
 #include <QMutexLocker>
 
 WorkerThread::WorkerThread(QObject *parent)
@@ -29,7 +30,7 @@ void WorkerThread::cancelAndWait() {
 
 int WorkerThread::initFFT(const QImage &inputImage) {
     cancelAndWait();
-    deconvolutionTool->initFFT(&inputImage);
+    deconvolutionTool->initFFT(inputImage);
     return deconvolutionTool->getThreadsCount();
 }
 
@@ -71,22 +72,21 @@ void WorkerThread::run() {
 }
 
 void WorkerThread::process(const Request &request) {
-    QTime timer;
+    QElapsedTimer timer;
     timer.start();
-    QImage input = request.inputImage;
-    QImage output(input.size(), QImage::Format_RGB32);
-    Blur* blur = request.blur.data();
+    QImage output(request.inputImage.size(), QImage::Format_RGB32);
+    Blur& blur = *request.blur;
 
-    bool isGrayPreview = blur->mode == PREVIEW_GRAY;
-    bool isCompleted = deconvolutionTool->doDeconvolution(&input, &output, blur);
+    bool isGrayPreview = blur.mode == PREVIEW_GRAY;
+    bool isCompleted = deconvolutionTool->doDeconvolution(request.inputImage, output, blur);
     // Gray preview is always finished, even if a newer request has arrived
     if (isCompleted || isGrayPreview) {
         emit deconvolutionFinished(output, timer.elapsed(), request.imageId);
     }
     // If gray preview is not canceled, start color preview
     if (isCompleted && isGrayPreview) {
-        blur->mode = PREVIEW_COLOR;
-        if (deconvolutionTool->doDeconvolution(&input, &output, blur)) {
+        blur.mode = PREVIEW_COLOR;
+        if (deconvolutionTool->doDeconvolution(request.inputImage, output, blur)) {
             emit deconvolutionFinished(output, timer.elapsed(), request.imageId);
         }
     }

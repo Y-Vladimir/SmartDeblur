@@ -29,6 +29,9 @@
 #include <math.h>
 #endif
 #include "DeconvolutionTool.h"
+#include "Models/FocusBlur.h"
+#include "Models/GaussianBlur.h"
+#include "Models/MotionBlur.h"
 #include "WorkerThread.h"
 #include "HelpDialog.h"
 #include "CheckUpdatesThread.h"

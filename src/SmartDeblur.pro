@@ -10,6 +10,7 @@ greaterThan(QT_MAJOR_VERSION, 4) {
 }
 TARGET = SmartDeblur
 TEMPLATE = app
+CONFIG += c++11
 
 
 SOURCES += main.cpp\
@@ -17,6 +18,10 @@ SOURCES += main.cpp\
     DeconvolutionTool.cpp \
     WorkerThread.cpp \
     ImageUtils.cpp \
+    engine/Deconvolver.cpp \
+    engine/FftWorkspace.cpp \
+    engine/Kernel.cpp \
+    engine/Solvers.cpp \
     MathUtlis.cpp \
     HelpDialog.cpp \
     CheckUpdatesThread.cpp
@@ -25,6 +30,10 @@ HEADERS  += MainWindow.h \
     DeconvolutionTool.h \
     WorkerThread.h \
     ImageUtils.h \
+    engine/Deconvolver.h \
+    engine/FftWorkspace.h \
+    engine/Kernel.h \
+    engine/Solvers.h \
     Models/Blur.h \
     Models/FocusBlur.h \
     Models/MotionBlur.h \
