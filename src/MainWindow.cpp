@@ -8,7 +8,7 @@
 const double MainWindow::MAX_IMAGE_PIXELS = 3000000;
 double MainWindow::MAX_IMAGE_DIMENSION = 3000;
 const int MainWindow::SAVE_QUALITY = 95;
-const QString MainWindow::appVersion = "1.27";
+const QString MainWindow::appVersion = "1.28";
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow) {
 

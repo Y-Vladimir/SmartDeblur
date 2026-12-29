@@ -1,4 +1,4 @@
-SmartDeblur 1.27
+SmartDeblur 1.28
 ===========
 
 SmartDeblur is a tool for restoring defocused and blurred images.
