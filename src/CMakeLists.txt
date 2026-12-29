@@ -77,6 +77,11 @@ target_link_libraries(SmartDeblurApp PUBLIC
   Qt${QT_VERSION_MAJOR}::Xml
   )
 
+if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  # INTERFACE compiles it into each executable. The linker would skip it in a static library
+  target_sources(SmartDeblurApp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/MinGWThreadExit.cpp)
+endif()
+
 add_executable(SmartDeblur WIN32
   main.cpp
   MainResources.qrc

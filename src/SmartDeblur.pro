@@ -66,6 +66,10 @@ win32{
 	HEADERS  += FFTW/fftw3.h
 }
 
+win32-g++{
+	SOURCES += MinGWThreadExit.cpp
+}
+
 
 RESOURCES += \
     MainResources.qrc
