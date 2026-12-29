@@ -1,0 +1,143 @@
+name: Package for macOS
+
+# Started manually: Actions -> Package for macOS -> Run workflow.
+# The dmg appears in the Artifacts section of the run, it isn't published anywhere else
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  # The oldest macOS that Qt 6.9 supports
+  MACOSX_DEPLOYMENT_TARGET: '12.0'
+  FFTW_VERSION: '3.3.11'
+  FFTW_SHA256: 5630c24cdeb33b131612f7eb4b1a9934234754f9f388ff8617458d0be6f239a1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Dmg for Intel and Apple silicon
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.3'
+          modules: qtimageformats
+          cache: true
+
+      # Homebrew has FFTW only for the processor and the macOS version of this machine
+      - name: Build FFTW
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 -o fftw.tar.gz "https://fftw.org/fftw-$FFTW_VERSION.tar.gz"
+          echo "$FFTW_SHA256  fftw.tar.gz" | shasum -a 256 -c
+          tar xf fftw.tar.gz
+
+          build() {
+            local arch=$1 host=$2
+            shift 2
+            mkdir "build-$arch"
+            pushd "build-$arch"
+            "../fftw-$FFTW_VERSION/configure" --host="$host-apple-darwin" CC="clang -arch $arch" \
+              --prefix="$RUNNER_TEMP/fftw-$arch" --enable-threads --disable-shared --disable-fortran --disable-doc "$@"
+            make -j"$(sysctl -n hw.ncpu)"
+            make install
+            popd
+          }
+          build x86_64 x86_64 --enable-sse2 --enable-avx --enable-avx2
+          build arm64 aarch64 --enable-neon
+
+          mkdir -p fftw/lib
+          cp -R fftw-arm64/include fftw/include
+          for lib in libfftw3.a libfftw3_threads.a; do
+            lipo -create "fftw-x86_64/lib/$lib" "fftw-arm64/lib/$lib" -output "fftw/lib/$lib"
+          done
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+            -DFFTW_INCLUDE_DIR="$RUNNER_TEMP/fftw/include" \
+            -DFFTW_LIBRARY="$RUNNER_TEMP/fftw/lib/libfftw3.a" \
+            -DFFTW_THREADS_LIBRARY="$RUNNER_TEMP/fftw/lib/libfftw3_threads.a"
+          cmake --build build --parallel
+
+      - name: Test
+        run: |
+          ctest --test-dir build --output-on-failure
+          # The Intel part of the engine has its own SIMD code
+          arch -x86_64 build/tests/EngineTests
+
+      - name: Package
+        run: |
+          version=$(sed -n 's/^project(SmartDeblur VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          test -n "$version"
+          echo "DMG=SmartDeblur-$version-mac.dmg" >> "$GITHUB_ENV"
+
+          mkdir package
+          ditto build/src/SmartDeblur.app package/SmartDeblur.app
+          macdeployqt package/SmartDeblur.app
+          # Local signature without a certificate. Apple silicon doesn't start applications without any signature
+          codesign --force --deep --sign - package/SmartDeblur.app
+          ln -s /Applications package/Applications
+
+          # hdiutil sometimes fails with "Resource busy"
+          for attempt in 1 2 3; do
+            hdiutil create -ov -volname "SmartDeblur $version" -srcfolder package -fs HFS+ -format ULMO \
+              "SmartDeblur-$version-mac.dmg" && break
+            test "$attempt" != 3
+            sleep 10
+          done
+
+      - name: Check the package
+        run: |
+          # The application must work without the installed Qt
+          mv "$QT_ROOT_DIR" "$QT_ROOT_DIR.hidden"
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/dmg/SmartDeblur.app"
+          exe="$app/Contents/MacOS/SmartDeblur"
+
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$exe" -verify_arch x86_64 arm64
+          vtool -show-build "$exe"
+          plutil -p "$app/Contents/Info.plist"
+          ls -l "$DMG" "$app/Contents/Frameworks" "$app/Contents/PlugIns/imageformats"
+
+          # All libraries must be a part of macOS or of the package
+          find "$app" -type f \( -name '*.dylib' -o -path '*/Versions/A/Qt*' -o -path '*/MacOS/*' \) > files.txt
+          while read -r file; do otool -L "$file" | grep $'^\t'; done < files.txt | awk '{print $1}' | sort -u > libraries.txt
+          cat libraries.txt
+          if grep -Ev '^(/System/Library/|/usr/lib/|@rpath/|@executable_path/|@loader_path/)' libraries.txt; then
+            echo "These libraries are not in the package"
+            exit 1
+          fi
+
+          for arch in arm64 x86_64; do
+            arch "-$arch" "$exe" &
+            pid=$!
+            sleep 20
+            screencapture -x "SmartDeblur-mac-$arch.png" || true
+            kill -0 "$pid"
+            kill "$pid"
+            wait "$pid" || true
+            echo "$arch: started"
+          done
+          hdiutil detach "$RUNNER_TEMP/dmg" || true
+          mv "$QT_ROOT_DIR.hidden" "$QT_ROOT_DIR"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.DMG }}
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: SmartDeblur-mac-arm64.png
+          archive: false
+          retention-days: 7

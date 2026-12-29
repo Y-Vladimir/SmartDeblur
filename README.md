@@ -49,6 +49,8 @@ You need CMake, Qt 5 or Qt 6 and FFTW 3. On Ubuntu:
 
 The deconvolution engine is in `src/engine`, it doesn't depend on Qt. `src/SmartDeblur.pro` can be used to build the application by qmake.
 
+The package for macOS is built by the "Package for macOS" workflow, it is started manually on the Actions page.
+
 Download
 ========
 Version 1.28, Windows 10 or later (64-bit): <br/>

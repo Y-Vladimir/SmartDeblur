@@ -90,6 +90,16 @@ if(WIN32)
   enable_language(RC)
   target_sources(SmartDeblur PRIVATE SmartDeblur.rc)
 endif()
+if(APPLE)
+  target_sources(SmartDeblur PRIVATE Icons/Logo2.icns)
+  set_source_files_properties(Icons/Logo2.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  set_target_properties(SmartDeblur PROPERTIES
+    MACOSX_BUNDLE ON
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
+    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    )
+endif()
 target_link_libraries(SmartDeblur PRIVATE SmartDeblurApp)
 
-install(TARGETS SmartDeblur RUNTIME DESTINATION bin)
+install(TARGETS SmartDeblur RUNTIME DESTINATION bin BUNDLE DESTINATION .)
