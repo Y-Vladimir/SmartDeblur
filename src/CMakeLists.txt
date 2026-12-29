@@ -25,6 +25,8 @@ add_library(SmartDeblurEngine STATIC
   engine/FftWorkspace.h
   engine/Kernel.cpp
   engine/Kernel.h
+  engine/LinearLight.cpp
+  engine/LinearLight.h
   engine/Solvers.cpp
   engine/Solvers.h
   Models/ProcessingContext.h

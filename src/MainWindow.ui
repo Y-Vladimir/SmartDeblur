@@ -976,7 +976,7 @@ QLabel {background-color: none;}
          <rect>
           <x>165</x>
           <y>2</y>
-          <width>173</width>
+          <width>391</width>
           <height>110</height>
          </rect>
         </property>
@@ -998,7 +998,7 @@ QLabel {background-color: none;}
           <rect>
            <x>0</x>
            <y>90</y>
-           <width>174</width>
+           <width>392</width>
            <height>21</height>
           </rect>
          </property>
@@ -1055,6 +1055,35 @@ QLabel {background-color: none;}
          </property>
          <property name="text">
           <string>Iterations count for High-Quality:</string>
+         </property>
+        </widget>
+        <widget class="QCheckBox" name="linearLightCheckBox">
+         <property name="geometry">
+          <rect>
+           <x>190</x>
+           <y>27</y>
+           <width>195</width>
+           <height>22</height>
+          </rect>
+         </property>
+         <property name="text">
+          <string>Restore in linear light</string>
+         </property>
+        </widget>
+        <widget class="QLabel" name="label_12">
+         <property name="geometry">
+          <rect>
+           <x>190</x>
+           <y>52</y>
+           <width>195</width>
+           <height>34</height>
+          </rect>
+         </property>
+         <property name="text">
+          <string>Can help with lens blur of real photos</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
          </property>
         </widget>
         <widget class="QLabel" name="label_11">

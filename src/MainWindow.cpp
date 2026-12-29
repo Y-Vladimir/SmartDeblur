@@ -471,6 +471,7 @@ void MainWindow::createActions() {
     connect(ui->imageSizeLimitSpinBox, SIGNAL(valueChanged(int)), SLOT(imageSizeLimitChanged(int)));
     connect(ui->tvIterationsCountSpinBox, SIGNAL(valueChanged(int)), SLOT(tvIterationsCountChanged(int)));
     connect(ui->previewMethodComboBox, SIGNAL(currentIndexChanged(int)), SLOT(previewMethodChanged(int)));
+    connect(ui->linearLightCheckBox, SIGNAL(toggled(bool)), SLOT(linearLightChanged(bool)));
 }
 
 void MainWindow::adjustScrollBar(QScrollBar *scrollBar, int oldValue, double factor) {
@@ -506,4 +507,9 @@ void MainWindow::tvIterationsCountChanged(int value) {
 
 void MainWindow::previewMethodChanged(int value) {
     workerThread->getDeconvolutionTool()->setPreviewMethod(value);
+}
+
+void MainWindow::linearLightChanged(bool value) {
+    workerThread->getDeconvolutionTool()->setLinearLight(value);
+    updatePreviewDeconvolution();
 }

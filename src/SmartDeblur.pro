@@ -21,6 +21,7 @@ SOURCES += main.cpp\
     engine/Deconvolver.cpp \
     engine/FftWorkspace.cpp \
     engine/Kernel.cpp \
+    engine/LinearLight.cpp \
     engine/Solvers.cpp \
     MathUtlis.cpp \
     HelpDialog.cpp \
@@ -33,6 +34,7 @@ HEADERS  += MainWindow.h \
     engine/Deconvolver.h \
     engine/FftWorkspace.h \
     engine/Kernel.h \
+    engine/LinearLight.h \
     engine/Solvers.h \
     Models/Blur.h \
     Models/FocusBlur.h \

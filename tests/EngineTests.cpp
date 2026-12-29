@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "engine/Deconvolver.h"
+#include "engine/LinearLight.h"
 
 static int failuresCount = 0;
 
@@ -259,6 +260,56 @@ static void testSmallImages() {
     }
 }
 
+static void testLinearLight() {
+    const LinearLight linearLight;
+    bool isSame = true;
+    bool isIncreasing = true;
+    for (int i = 0; i < 256; i++) {
+        isSame = isSame && linearLight.encode(linearLight.decode(i)) == i;
+        isIncreasing = isIncreasing && (i == 0 || linearLight.decode(i) > linearLight.decode(i - 1));
+    }
+    check(isSame, "decode and encode give the same value");
+    check(isIncreasing, "decode is increasing");
+    checkNear(linearLight.decode(188)/255, 0.503, 0.001, "sRGB value 188 is about a half of the light");
+    check(linearLight.encode(-10) == 0 && linearLight.encode(1000) == 255, "values out of the range are clipped");
+    check(linearLight.encode(std::nan("")) == 0, "NaN is safe");
+}
+
+// Lens mixes light, so the image must be restored in linear light too
+static void testRestorationOfRealBlur() {
+    const LinearLight linearLight;
+    const Kernel kernel = buildFocusKernel(4, 20, 0);
+    const int center = kernel.size/2;
+    Channel sharp(WIDTH*HEIGHT), blurred(WIDTH*HEIGHT);
+    for (int y = 0; y < HEIGHT; y++) {
+        for (int x = 0; x < WIDTH; x++) {
+            double sum = 0;
+            for (int j = 0; j < kernel.size; j++) {
+                for (int i = 0; i < kernel.size; i++) {
+                    sum += kernel.at(i, j)*linearLight.decode(int(getSceneValue(x - (i - center), y - (j - center))));
+                }
+            }
+            sharp[y*WIDTH + x] = int(getSceneValue(x, y));
+            blurred[y*WIDTH + x] = linearLight.encode(sum);
+        }
+    }
+
+    Channel inLinearLight = blurred;
+    Channel inFileScale = blurred;
+    for (double& value : inLinearLight) {
+        value = linearLight.decode(int(value));
+    }
+    Deconvolver deconvolver(2);
+    deconvolver.setImageSize(WIDTH, HEIGHT);
+    deconvolver.setKernel(kernel);
+    deconvolver.restore(inLinearLight, WienerSolver(), SMOOTH, 4);
+    deconvolver.restore(inFileScale, WienerSolver(), SMOOTH, 4);
+    for (double& value : inLinearLight) {
+        value = linearLight.encode(value);
+    }
+    checkAtLeast(getPSNR(inLinearLight, sharp, 20) - getPSNR(inFileScale, sharp, 20), 1, "advantage of linear light, dB");
+}
+
 static void testCancel() {
     Deconvolver deconvolver(2);
     deconvolver.setImageSize(64, 48);
@@ -290,6 +341,8 @@ int main() {
         { "Asymmetric kernel", testAsymmetricKernel },
         { "Flat image", testFlatImage },
         { "Small images", testSmallImages },
+        { "Linear light", testLinearLight },
+        { "Restoration of real blur", testRestorationOfRealBlur },
         { "Cancel", testCancel },
     };
     for (const auto& test : tests) {

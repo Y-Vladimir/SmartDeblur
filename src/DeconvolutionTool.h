@@ -28,17 +28,19 @@ public:
     void resetCancellation();
     void setTVIterationsCount(int value);
     void setPreviewMethod(int value);
+    void setLinearLight(bool value);
 
 signals:
     void progressEvent(int, QString);
 
 private:
-    bool doDeconvolutionForChannel(const QImage &inputImage, QImage &outputImage, const Blur &blur, const Solver &solver,
+    bool doDeconvolutionForChannel(const QImage &inputImage, QImage &outputImage, const Blur &blur, const Solver &solver, bool isLinear,
                                    CurrentChannel channel, int beginProgress, int endProgress, const QString &progressText);
 
     std::atomic<bool> isProcessingCancelled;
     std::atomic<int> tvIterationsCount;
     std::atomic<int> previewMethod;
+    std::atomic<bool> isLinearLight;
 
     int threadsCount;
     Deconvolver deconvolver;

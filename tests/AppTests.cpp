@@ -56,6 +56,8 @@ private slots:
     void opensExampleFromHelpWhenNothingIsOpen();
     void keepsViewCenterWhenZooming();
     void showsRealInitialValues();
+    void convertsImageToMatrixAndBack();
+    void appliesLinearLightSetting();
     void processesLastOfFrequentRequests();
 
 private:
@@ -466,6 +468,34 @@ void AppTests::showsRealInitialValues() {
     QCOMPARE(find<QLabel>("labelStrength")->text(), QString("0%"));
     find<QSlider>("sliderMotionAngle")->setValue(33);
     QCOMPARE(find<QLabel>("labelMotionAngle")->text(), QString("33") + QChar(0x00B0));
+}
+
+void AppTests::convertsImageToMatrixAndBack() {
+    const bool modes[] = { false, true };
+    const CurrentChannel channels[] = { RED, GREEN, BLUE };
+    for (bool isLinearLight : modes) {
+        QImage result(photo.size(), QImage::Format_RGB32);
+        for (CurrentChannel channel : channels) {
+            std::vector<double> matrix;
+            ImageUtils::fillMatrixFromImage(matrix, photo, channel, isLinearLight);
+            ImageUtils::fillImageFromMatrix(result, matrix, channel, isLinearLight);
+        }
+        QCOMPARE(result, photo);
+    }
+}
+
+void AppTests::appliesLinearLightSetting() {
+    drop(path("color.png"));
+    setRadius(20);
+    QTRY_VERIFY(hasResult() && !getShownImage().isGrayscale());
+    const QImage usual = getShownImage();
+
+    QCheckBox* checkBox = find<QCheckBox>("linearLightCheckBox");
+    QVERIFY(!checkBox->isChecked());
+    checkBox->setChecked(true);
+    QTRY_VERIFY(!getShownImage().isGrayscale() && getDifference(getShownImage(), usual) > 1);
+    checkBox->setChecked(false);
+    QTRY_VERIFY(getDifference(getShownImage(), usual) < 0.01);
 }
 
 // Request that comes right after the end of the previous one must not be lost

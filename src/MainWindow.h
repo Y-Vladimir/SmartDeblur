@@ -117,6 +117,7 @@ private slots:
     void imageSizeLimitChanged(int value);
     void tvIterationsCountChanged(int value);
     void previewMethodChanged(int value);
+    void linearLightChanged(bool value);
 
 };
 
